@@ -148,7 +148,7 @@ body.scan-on .qtext{font-size:20px}
     </div>
     <p id="pairStatus" role="status" style="font-weight:700;margin:12px 0 2px"></p>
     <p id="pairDiag" class="small muted" style="margin:0 0 8px"></p>
-    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 03.12.-2</span></div>
+    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 03.12.-3</span></div>
   </div>
   <div class="live">
     <div class="panel">
@@ -194,6 +194,9 @@ body.scan-on .qtext{font-size:20px}
     <button class="btn" id="fNew">Neuer Satz</button>
     <button class="btn ghost" id="fDel">Satz löschen</button>
   </div>
+  <div class="bar"><label class="btn" for="fImp" style="display:flex;align-items:center">Fragensätze importieren</label><input type="file" id="fImp" accept=".json,application/json" hidden>
+    <button class="btn ghost" id="fExp">Diesen Satz exportieren</button>
+    <span class="small muted">Datei mit Fragen und Bildern – z. B. zum Teilen mit Kolleg:innen. Vorhandene Sätze bleiben erhalten.</span></div>
   <div class="panel">
     <div id="fList"></div>
     <div class="bar" style="margin:14px 0 0"><button class="btn pri" id="fAdd">+ Frage</button><button class="btn" id="fAddTF">+ Richtig/Falsch</button></div>
@@ -739,6 +742,25 @@ $('#fDel').onclick = () => {
   const b = $('#fDel'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich löschen?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Satz löschen'; }, 3000); return; }
   b.dataset.sure = ''; b.textContent = 'Satz löschen';
   st.sets = st.sets.filter(s => s.id !== set().id); st.sel.set = st.sets[0]?.id; save(); renderFragen();
+};
+/* Fragensätze als Datei teilen (inkl. Bilder) */
+const IMGRX = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+$('#fExp').onclick = () => { const s = set(); if (!s) return;
+  const data = { kartenabfrage: 'fragensaetze', version: 1, sets: [{ name: s.name, qs: s.qs.map(q => ({ text: q.text, options: q.options, correct: q.correct, ...(q.img ? { img: q.img } : {}) })) }] };
+  saveFile('fragensatz_' + fname(s.name) + '.json', JSON.stringify(data), 'application/json'); };
+$('#fImp').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!d || d.kartenabfrage !== 'fragensaetze' || !Array.isArray(d.sets)) throw 0;
+    const str = v => typeof v === 'string' ? v.slice(0, 2000) : '';
+    const neu = d.sets.slice(0, 50).map(x => ({ id: uid(), name: str(x.name) || 'Importierter Satz',
+      qs: (Array.isArray(x.qs) ? x.qs : []).slice(0, 200).map(q => { const o = Array.isArray(q.options) ? q.options : [];
+        const r = { id: uid(), text: str(q.text), options: [0, 1, 2, 3].map(i => str(o[i])), correct: LET.includes(q.correct) ? q.correct : null };
+        if (typeof q.img === 'string' && IMGRX.test(q.img) && q.img.length < 3e6) r.img = q.img; return r; }) }));
+    if (!neu.length) throw 0;
+    st.sets.push(...neu); st.sel.set = neu[0].id; st.sel.q = 0; save(); renderFragen();
+    toast(neu.length + ' Fragensatz/-sätze mit ' + neu.reduce((a, x) => a + x.qs.length, 0) + ' Fragen importiert');
+  } catch (err) { toast('Die Datei ist kein gültiger Fragensatz'); }
 };
 const blank = () => ({ id: uid(), text: '', options: ['', '', '', ''], correct: null });
 $('#fAdd').onclick = () => { set().qs.push(blank()); save(); renderFragen(); };
