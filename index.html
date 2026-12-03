@@ -48,7 +48,7 @@ textarea{width:100%;resize:vertical}
 .opt{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);overflow:hidden;min-height:52px}
 .opt .fill{position:absolute;inset:0 auto 0 0;opacity:.18;transition:width .5s}
 .opt .let{flex:none;width:34px;height:34px;border-radius:7px;display:grid;place-items:center;color:#fff;font-weight:700;position:relative}
-.opt .txt{position:relative;flex:1}
+.opt .txt{position:relative;flex:1;font-size:clamp(17px,1.7vw,24px);line-height:1.35}
 .opt .cnt{position:relative;font-weight:700;white-space:nowrap}
 .opt.right{border-color:var(--ok);border-width:3px}
 .opt.right .txt::after{content:" ✓";color:var(--ok);font-weight:700}
@@ -88,6 +88,7 @@ td.ok{color:var(--ok);font-weight:700}td.bad{color:var(--bad);font-weight:700}
 @media(max-width:700px){.how{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 #printArea{display:none}
 .qimg[hidden],[hidden]{display:none!important}
+sup{font-size:.68em;line-height:0;vertical-align:.6em;margin-left:.04em}
 .qedit.drop{outline:3px dashed var(--acc);outline-offset:4px;border-radius:10px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .qimg{display:block;max-width:100%;max-height:42vh;margin:0 auto 14px;border-radius:10px;background:#fff;border:1.5px solid var(--line)}
 .imgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -97,6 +98,7 @@ td.ok{color:var(--ok);font-weight:700}td.bad{color:var(--bad);font-weight:700}
 .meter.mid i{background:var(--B)}.meter.low i{background:var(--bad)}
 .meter b{position:relative;display:block;padding:0 8px;font-size:13px;line-height:22px;color:var(--ink)}
 .chip[hidden]{display:none}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 td.q{white-space:normal;text-align:left;min-width:180px;max-width:360px}
 td.hit{font-weight:700;color:var(--ok)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--ok);color:#fff;font-weight:700;font-size:14px}
@@ -146,7 +148,7 @@ body.scan-on .qtext{font-size:20px}
     </div>
     <p id="pairStatus" role="status" style="font-weight:700;margin:12px 0 2px"></p>
     <p id="pairDiag" class="small muted" style="margin:0 0 8px"></p>
-    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 26.11.-7</span></div>
+    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 03.12.-2</span></div>
   </div>
   <div class="live">
     <div class="panel">
@@ -197,7 +199,7 @@ body.scan-on .qtext{font-size:20px}
     <div class="bar" style="margin:14px 0 0"><button class="btn pri" id="fAdd">+ Frage</button><button class="btn" id="fAddTF">+ Richtig/Falsch</button></div>
   </div>
   <details class="panel" style="margin-top:16px"><summary style="cursor:pointer;font-weight:700;min-height:32px">Fragen als Text einfügen</summary>
-    <p class="small muted">Eine Frage pro Block, darunter bis zu vier Antworten. Die richtige mit * markieren. Leerzeile trennt die Fragen.</p>
+    <p class="small muted">Eine Frage pro Block, darunter bis zu vier Antworten. Die richtige mit * markieren. Leerzeile trennt die Fragen. Hochzahlen mit ^ schreiben: 2^100, x^2, 8^(x − 2).</p>
     <textarea id="bulk" rows="8" placeholder="Welche Einheit hat die Leistung?&#10;*Watt&#10;Joule&#10;Newton&#10;Pascal"></textarea>
     <div class="bar" style="margin:10px 0 0"><button class="btn" id="bulkGo">Fragen anhängen</button></div>
   </details>
@@ -240,6 +242,11 @@ body.scan-on .qtext{font-size:20px}
   <div class="bar"><select id="rCls" aria-label="Klasse"></select><select id="rSet" aria-label="Fragensatz"></select>
     <button class="btn" id="rCsv">CSV herunterladen</button><button class="btn ghost" id="rCopy">CSV kopieren</button><button class="btn ghost" id="rClear">Ergebnisse löschen</button></div>
   <div class="panel scroll"><table id="rTab"></table></div>
+  <div class="panel" style="margin-top:16px"><h2>Anteil richtig gelöster Aufgaben je Person</h2>
+    <div class="bar" style="margin:0 0 10px"><span class="small muted">Sortieren:</span>
+      <button class="btn ghost" id="sSortNo" aria-pressed="true">nach Karte</button><button class="btn ghost" id="sSortPct" aria-pressed="false">nach Anteil</button></div>
+    <div class="scroll"><table id="rSTab"></table></div>
+    <p class="small muted" style="margin:8px 0 0">Bezugsgröße sind alle Aufgaben mit hinterlegter Lösung. Nicht beantwortete Aufgaben zählen als nicht gelöst; die Spalte „beantwortet“ zeigt, wie viele die Person abgegeben hat.</p></div>
   <div class="panel" style="margin-top:16px"><h2>Anteil richtiger Antworten je Frage</h2>
     <p id="rAvg" style="margin:0 0 10px"></p>
     <div class="scroll"><table id="rQTab"></table></div>
@@ -456,6 +463,8 @@ const PlickCore = (() => {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LET = ['A','B','C','D'];
+// Hochzahlen: 2^100, x^2, 8^(x − 2) -> echte Hochstellung (Text wird vorher escaped)
+const fmt = t => esc(t).replace(/\^\(([^()]{1,40})\)/g, '<sup>$1</sup>').replace(/\^([−\-+]?[0-9A-Za-zäöü,.]+)/g, '<sup>$1</sup>');
 const uid = () => Math.random().toString(36).slice(2, 9);
 const KEY = 'kartenabfrage-v1';
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); };
@@ -516,12 +525,12 @@ function renderLive() {
   const okImg = q && typeof q.img === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(q.img);
   $('#qImg').hidden = !okImg; if (okImg) $('#qImg').src = q.img; else $('#qImg').removeAttribute('src');
   if (!q) { $('#qText').textContent = R ? 'Am Beamer ist noch keine Frage ausgewählt.' : 'Lege unter „Fragen“ einen Fragensatz an.'; $('#qOpts').innerHTML = ''; renderRoster(); return; }
-  $('#qText').textContent = q.text;
+  $('#qText').innerHTML = fmt(q.text);
   const a = ansFor(q), vals = Object.values(a), tot = vals.length || 1;
   $('#qOpts').innerHTML = LET.slice(0, nOpts(q)).map((L, i) => {
     const n = vals.filter(v => v === L).length;
     return `<div class="opt${revealed && q.correct === L ? ' right' : ''}"><div class="fill" style="background:var(--${L});width:${revealed ? (n / tot * 100) : 0}%"></div>
-      <span class="let" style="background:var(--${L})">${L}</span><span class="txt">${esc(q.options[i])}</span>
+      <span class="let" style="background:var(--${L})">${L}</span><span class="txt">${fmt(q.options[i])}</span>
       <span class="cnt">${revealed ? n + ' · ' + Math.round(n / tot * 100) + ' %' : ''}</span></div>`;
   }).join('');
   renderRoster();
@@ -812,20 +821,33 @@ function table() {
   });
   return { head: s.qs, rows, foot, per };
 }
+let sSort = 'no';
+function renderSTab(rows, head) {
+  const scored = head.map((q, i) => [q, i]).filter(([q]) => q.correct), m = scored.length;
+  if (!rows.length || !m) { $('#rSTab').innerHTML = `<tr><td class="muted">${m ? 'Noch keine Klasse angelegt.' : 'Für diesen Fragensatz ist noch keine Lösung hinterlegt.'}</td></tr>`; return; }
+  const list = rows.map(r => { const ans = scored.filter(([q, i]) => r.cells[i]).length, ok = scored.filter(([q, i]) => r.cells[i] === q.correct).length;
+    return { ...r, ans, ok, p: ans ? Math.round(ok / m * 100) : null }; });
+  if (sSort === 'pct') list.sort((a, b) => (b.p ?? -1) - (a.p ?? -1) || a.no - b.no);
+  $('#rSTab').innerHTML = `<thead><tr><th>Name</th><th>Karte</th><th>richtig</th><th>beantwortet</th><th style="min-width:180px">Anteil richtig gelöst</th></tr></thead><tbody>` +
+    list.map(r => { const cl = r.p === null ? '' : r.p >= 70 ? '' : r.p >= 40 ? ' mid' : ' low';
+      return `<tr><td>${esc(r.n)}</td><td>${r.no}</td><td>${r.ans ? r.ok + ' von ' + m : '–'}</td><td>${r.ans} von ${m}</td><td>${r.p === null ? '<span class="muted">keine Antworten</span>' : `<div class="meter${cl}"><i style="width:${r.p}%"></i><b>${r.p} %</b></div>`}</td></tr>`; }).join('') + '</tbody>';
+}
+$('#sSortNo').onclick = () => { sSort = 'no'; $('#sSortNo').setAttribute('aria-pressed', 'true'); $('#sSortPct').setAttribute('aria-pressed', 'false'); renderRes(); };
+$('#sSortPct').onclick = () => { sSort = 'pct'; $('#sSortPct').setAttribute('aria-pressed', 'true'); $('#sSortNo').setAttribute('aria-pressed', 'false'); renderRes(); };
 function renderQTab(per) {
   const sc = per.filter(p => p.pct !== null), tot = sc.reduce((a, p) => a + p.n, 0), ok = sc.reduce((a, p) => a + p.right, 0);
   $('#rAvg').innerHTML = tot ? `Insgesamt <b>${Math.round(ok / tot * 100)} %</b> richtige Antworten (${ok} von ${tot}).` : '<span class="muted">Noch keine bewerteten Antworten.</span>';
   if (!per.length) { $('#rQTab').innerHTML = ''; return; }
   $('#rQTab').innerHTML = `<thead><tr><th>Frage</th><th>Lösung</th>${LET.map(L => `<th>${L}</th>`).join('')}<th>Antworten</th><th>richtig</th><th style="min-width:150px">Anteil richtig</th></tr></thead><tbody>` +
     per.map(p => { const cl = p.pct === null ? '' : p.pct >= 70 ? '' : p.pct >= 40 ? ' mid' : ' low';
-      return `<tr><td class="q"><b>F${p.i + 1}</b> ${esc(p.q.text.length > 90 ? p.q.text.slice(0, 88) + ' …' : p.q.text)}</td><td>${p.q.correct || '–'}</td>` +
+      return `<tr><td class="q"><b>F${p.i + 1}</b> ${fmt(p.q.text.length > 90 ? p.q.text.slice(0, 88) + ' …' : p.q.text)}</td><td>${p.q.correct || '–'}</td>` +
         p.cnt.map((c, k) => `<td class="${p.q.correct === LET[k] ? 'hit' : ''}">${k < nOpts(p.q) ? c : ''}</td>`).join('') +
         `<td>${p.n}</td><td>${p.right ?? '–'}</td><td>${p.pct === null ? '<span class="muted">' + (p.q.correct ? 'keine Antworten' : 'keine Lösung hinterlegt') + '</span>' : `<div class="meter${cl}"><i style="width:${p.pct}%"></i><b>${p.pct} %</b></div>`}</td></tr>`; }).join('') + '</tbody>';
 }
 function renderRes() {
   fillSel($('#rCls'), st.classes, cls()?.id); fillSel($('#rSet'), st.sets, set()?.id);
   const { head, rows, foot, per } = table();
-  renderQTab(per || []);
+  renderQTab(per || []); renderSTab(rows, head);
   if (!rows.length || !head.length) { $('#rTab').innerHTML = '<tr><td class="muted">Noch keine Daten – Klasse und Fragen anlegen, dann abfragen.</td></tr>'; return; }
   $('#rTab').innerHTML = `<thead><tr><th>Name</th><th>Karte</th>${head.map((q, i) => `<th title="${esc(q.text)}">F${i + 1}${q.correct ? ' (' + q.correct + ')' : ''}</th>`).join('')}<th>richtig</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td>${esc(r.n)}</td><td>${r.no}</td>${r.cells.map((v, i) => `<td class="${v && head[i].correct ? (v === head[i].correct ? 'ok' : 'bad') : ''}">${v || '–'}</td>`).join('')}<td class="pct">${r.pct === null ? '–' : r.pct + ' %'}</td></tr>`).join('') +
@@ -836,6 +858,10 @@ function csv() {
   const lines = [['Name', 'Karte', ...head.map((h, i) => `F${i + 1}: ${h.text}`), 'Prozent richtig'].map(q).join(';')];
   lines.push(['Lösung', '', ...head.map(h => h.correct || ''), ''].map(q).join(';'));
   rows.forEach(r => lines.push([r.n, r.no, ...r.cells, r.pct ?? ''].map(q).join(';')));
+  { const sc = head.filter(h => h.correct), m = sc.length;
+    if (m) { lines.push('', ['Name', 'Karte', 'richtig', 'beantwortet', 'Anteil richtig gelöst (%)'].map(q).join(';'));
+      rows.forEach(r => { const ans = head.filter((h, i) => h.correct && r.cells[i]).length, ok = head.filter((h, i) => h.correct && r.cells[i] === h.correct).length;
+        lines.push([r.n, r.no, ok, ans, ans ? Math.round(ok / m * 100) : ''].map(q).join(';')); }); } }
   lines.push('', ['Frage', 'Lösung', 'A', 'B', 'C', 'D', 'Antworten', 'richtig', 'Anteil richtig (%)'].map(q).join(';'));
   (table().per || []).forEach(p => lines.push([`F${p.i + 1}: ${p.q.text}`, p.q.correct || '', ...p.cnt, p.n, p.right ?? '', p.pct ?? ''].map(q).join(';')));
   return '﻿' + lines.join('\r\n');
