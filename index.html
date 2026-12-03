@@ -98,6 +98,9 @@ sup{font-size:.68em;line-height:0;vertical-align:.6em;margin-left:.04em}
 .meter.mid i{background:var(--B)}.meter.low i{background:var(--bad)}
 .meter b{position:relative;display:block;padding:0 8px;font-size:13px;line-height:22px;color:var(--ink)}
 .chip[hidden]{display:none}
+td.pc,th.pc{font-weight:700;border:3px solid var(--card)}
+td.pc.hi,th.pc.hi{background:color-mix(in srgb,var(--ok) 28%,transparent)}td.pc.mid,th.pc.mid{background:color-mix(in srgb,var(--B) 32%,transparent)}td.pc.low,th.pc.low{background:color-mix(in srgb,var(--bad) 28%,transparent)}
+#rTTab thead th{white-space:normal;min-width:84px;max-width:140px;font-size:13px;line-height:1.25;vertical-align:bottom}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 td.q{white-space:normal;text-align:left;min-width:180px;max-width:360px}
 td.hit{font-weight:700;color:var(--ok)}
@@ -106,7 +109,9 @@ td.hit{font-weight:700;color:var(--ok)}
 .code{font-size:clamp(40px,7vw,64px);font-weight:700;letter-spacing:.12em;line-height:1.1;margin:10px 0}
 #qr svg{width:180px;height:180px;display:block;background:#fff;border-radius:8px}
 .hostnote{display:none;padding:18px;border-radius:12px;background:var(--bg);border:1.5px dashed var(--line);font-weight:700}
-body.host-on #scanBox{display:none}body.host-on .hostnote{display:block}
+body.beamer #scanBox,body.host-on #scanBox{display:none}body.beamer .hostnote,body.host-on .hostnote{display:block}
+body.scan-on .hostnote{display:none!important}body.scan-on #scanBox{display:block!important}
+.hostnote button{margin-top:10px}
 body.scan-on #lCls,body.scan-on #lSet,body.scan-on .how{display:none}
 body.scan-on .live>.panel:last-child{order:-1}
 body.scan-on .qtext{font-size:20px}
@@ -148,7 +153,7 @@ body.scan-on .qtext{font-size:20px}
     </div>
     <p id="pairStatus" role="status" style="font-weight:700;margin:12px 0 2px"></p>
     <p id="pairDiag" class="small muted" style="margin:0 0 8px"></p>
-    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 03.12.-3</span></div>
+    <div class="bar" style="margin:0"><button class="btn ghost" id="pairEnd">Kopplung beenden</button><button class="btn ghost" id="pairClose">Schließen</button><span class="small muted" style="margin-left:auto">Version 03.12.-6</span></div>
   </div>
   <div class="live">
     <div class="panel">
@@ -161,7 +166,7 @@ body.scan-on .qtext{font-size:20px}
       </div>
     </div>
     <div class="panel">
-      <div class="hostnote">Das Handy scannt. Antworten erscheinen hier automatisch.</div>
+      <div class="hostnote"><span id="hostTxt">Gescannt wird mit dem Handy.</span></div>
       <div id="scanBox">
       <div class="stage" id="stage"><video id="vid" playsinline muted></video><canvas id="ov"></canvas>
         <div class="hint" id="hint">Karten scannen: <b>Kamera starten</b> für den Live-Scan oder <b>Foto aufnehmen</b> und die ganze Klasse auf einmal erfassen.</div></div>
@@ -198,6 +203,7 @@ body.scan-on .qtext{font-size:20px}
     <button class="btn ghost" id="fExp">Diesen Satz exportieren</button>
     <span class="small muted">Datei mit Fragen und Bildern – z. B. zum Teilen mit Kolleg:innen. Vorhandene Sätze bleiben erhalten.</span></div>
   <div class="panel">
+    <datalist id="themaList"></datalist>
     <div id="fList"></div>
     <div class="bar" style="margin:14px 0 0"><button class="btn pri" id="fAdd">+ Frage</button><button class="btn" id="fAddTF">+ Richtig/Falsch</button></div>
   </div>
@@ -245,6 +251,9 @@ body.scan-on .qtext{font-size:20px}
   <div class="bar"><select id="rCls" aria-label="Klasse"></select><select id="rSet" aria-label="Fragensatz"></select>
     <button class="btn" id="rCsv">CSV herunterladen</button><button class="btn ghost" id="rCopy">CSV kopieren</button><button class="btn ghost" id="rClear">Ergebnisse löschen</button></div>
   <div class="panel scroll"><table id="rTab"></table></div>
+  <div class="panel" style="margin-top:16px"><h2>Anteil richtiger Antworten nach Thema</h2>
+    <p class="small muted" style="margin:0 0 10px">Über <b>alle Fragensätze</b> dieser Klasse. Gezählt werden nur Fragen mit hinterlegter Lösung, die in der Klasse schon abgefragt wurden; einzelne nicht beantwortete Fragen zählen als nicht gelöst. „–“ = in diesem Thema gar keine Antwort (z. B. abwesend). Thema = Thema der Frage, sonst Name des Fragensatzes.</p>
+    <div class="scroll"><table id="rTTab"></table></div></div>
   <div class="panel" style="margin-top:16px"><h2>Anteil richtig gelöster Aufgaben je Person</h2>
     <div class="bar" style="margin:0 0 10px"><span class="small muted">Sortieren:</span>
       <button class="btn ghost" id="sSortNo" aria-pressed="true">nach Karte</button><button class="btn ghost" id="sSortPct" aria-pressed="false">nach Anteil</button></div>
@@ -489,8 +498,22 @@ function demo() {
 let st;
 try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!st || !st.classes) st = demo();
-let warned = 0;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { if (Date.now() - warned > 8000) { warned = Date.now(); setTimeout(() => toast('Browserspeicher voll – Bilder verkleinern oder alte Fragensätze löschen. Sicherung exportieren!'), 0); } } };
+/* Speicher: IndexedDB (groß, auch für viele Bilder) + localStorage als Kopie */
+let warned = 0, idbOk = false, idbT = 0;
+const idb = (() => { let p = null; return () => p || (p = new Promise((ok, no) => {
+  try { const r = indexedDB.open('kartenabfrage', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); })();
+const idbGet = k => idb().then(db => new Promise((ok, no) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+const idbPut = (k, v) => idb().then(db => new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }));
+const warnFull = () => { if (Date.now() - warned > 8000) { warned = Date.now(); setTimeout(() => toast('Browserspeicher voll – alte Fragensätze löschen oder Sicherung exportieren!'), 0); } };
+const save = () => {
+  st._t = Date.now(); const json = JSON.stringify(st);
+  try { localStorage.setItem(KEY, json); } catch (e) {
+    // zu groß für localStorage: Kopie ohne Bilder ablegen, vollständige Fassung liegt in IndexedDB
+    try { localStorage.setItem(KEY, JSON.stringify({ ...st, sets: st.sets.map(x => ({ ...x, qs: x.qs.map(({ img, ...q }) => q) })) })); } catch (e2) {}
+    if (!idbOk) warnFull();
+  }
+  clearTimeout(idbT); idbT = setTimeout(() => idbPut('state', json).then(() => { idbOk = true; }).catch(() => { idbOk = false; }), 150);
+};
 
 const cls = () => st.classes.find(c => c.id === st.sel.cls) || st.classes[0];
 const set = () => st.sets.find(s => s.id === st.sel.set) || st.sets[0];
@@ -672,12 +695,14 @@ function renderFragen() {
   if (!st.sets.length) st.sets.push({ id: uid(), name: 'Neuer Fragensatz', qs: [] });
   const s = set(); st.sel.set = s.id;
   fillSel($('#fSet'), st.sets, s.id); $('#fName').value = s.name;
+  $('#themaList').innerHTML = [...new Set(st.sets.flatMap(x => x.qs.map(q => q.thema)).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('');
   $('#fList').innerHTML = s.qs.length ? s.qs.map((q, qi) => `<div class="qedit" data-q="${qi}">
     <div class="bar" style="margin:0"><b>Frage ${qi + 1}</b><span style="flex:1"></span>
       <button class="btn ghost" data-act="up" aria-label="nach oben"${qi ? '' : ' disabled'}>↑</button>
       <button class="btn ghost" data-act="down" aria-label="nach unten"${qi < s.qs.length - 1 ? '' : ' disabled'}>↓</button>
       <button class="btn ghost" data-act="del">Löschen</button></div>
     <textarea rows="2" data-f="text" aria-label="Fragetext">${esc(q.text)}</textarea>
+    <input type="text" data-f="thema" value="${esc(q.thema || '')}" placeholder="Thema (optional, für die Auswertung nach Thema)" aria-label="Thema" list="themaList">
     <div class="imgrow">${q.img ? `<img src="${esc(q.img)}" alt="Bild zu Frage ${qi + 1}">` : ''}
       <label class="btn ghost" style="display:flex;align-items:center">${q.img ? 'Bild ersetzen' : 'Bild hinzufügen'}<input type="file" accept="image/*" data-img hidden></label>
       ${q.img ? '<button class="btn ghost" data-act="noimg">Bild entfernen</button>' : '<span class="small muted">oder Bild hierher ziehen bzw. mit Strg+V einfügen</span>'}</div>
@@ -688,7 +713,7 @@ function renderFragen() {
 }
 $('#fList').addEventListener('input', e => {
   const box = e.target.closest('.qedit'); if (!box) return; const q = set().qs[+box.dataset.q], f = e.target.dataset.f;
-  if (f === 'text') q.text = e.target.value; else if (f === 'c') q.correct = e.target.value; else if (f) q.options[+f.slice(1)] = e.target.value;
+  if (f === 'thema') { q.thema = e.target.value.trim().slice(0, 80); if (!q.thema) delete q.thema; } else if (f === 'text') q.text = e.target.value; else if (f === 'c') q.correct = e.target.value; else if (f) q.options[+f.slice(1)] = e.target.value;
   save();
 });
 $('#fList').addEventListener('click', e => {
@@ -746,7 +771,7 @@ $('#fDel').onclick = () => {
 /* Fragensätze als Datei teilen (inkl. Bilder) */
 const IMGRX = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 $('#fExp').onclick = () => { const s = set(); if (!s) return;
-  const data = { kartenabfrage: 'fragensaetze', version: 1, sets: [{ name: s.name, qs: s.qs.map(q => ({ text: q.text, options: q.options, correct: q.correct, ...(q.img ? { img: q.img } : {}) })) }] };
+  const data = { kartenabfrage: 'fragensaetze', version: 1, sets: [{ name: s.name, qs: s.qs.map(q => ({ text: q.text, options: q.options, correct: q.correct, ...(q.thema ? { thema: q.thema } : {}), ...(q.img ? { img: q.img } : {}) })) }] };
   saveFile('fragensatz_' + fname(s.name) + '.json', JSON.stringify(data), 'application/json'); };
 $('#fImp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -756,7 +781,8 @@ $('#fImp').onchange = async e => {
     const neu = d.sets.slice(0, 50).map(x => ({ id: uid(), name: str(x.name) || 'Importierter Satz',
       qs: (Array.isArray(x.qs) ? x.qs : []).slice(0, 200).map(q => { const o = Array.isArray(q.options) ? q.options : [];
         const r = { id: uid(), text: str(q.text), options: [0, 1, 2, 3].map(i => str(o[i])), correct: LET.includes(q.correct) ? q.correct : null };
-        if (typeof q.img === 'string' && IMGRX.test(q.img) && q.img.length < 3e6) r.img = q.img; return r; }) }));
+        if (typeof q.img === 'string' && IMGRX.test(q.img) && q.img.length < 3e6) r.img = q.img;
+        if (typeof q.thema === 'string' && q.thema.trim()) r.thema = q.thema.trim().slice(0, 80); return r; }) }));
     if (!neu.length) throw 0;
     st.sets.push(...neu); st.sel.set = neu[0].id; st.sel.q = 0; save(); renderFragen();
     toast(neu.length + ' Fragensatz/-sätze mit ' + neu.reduce((a, x) => a + x.qs.length, 0) + ' Fragen importiert');
@@ -843,6 +869,26 @@ function table() {
   });
   return { head: s.qs, rows, foot, per };
 }
+const themaOf = (q, s) => q.thema || s.name.replace(/\s*\([^)]*\)\s*$/, '').replace(/^MSA-Stationen\s*·\s*/, '');
+function renderTTab() {
+  const c = cls(); if (!c || !c.students.length) { $('#rTTab').innerHTML = '<tr><td class="muted">Noch keine Klasse angelegt.</td></tr>'; return; }
+  const T = new Map(); // Thema -> abgefragte Fragen mit Lösung
+  for (const s of st.sets) { const r = st.res[s.id + '|' + c.id]; if (!r) continue;
+    for (const q of s.qs) { const a = r[q.id]; if (!q.correct || !a || !Object.keys(a).length) continue;
+      const t = themaOf(q, s); if (!T.has(t)) T.set(t, []); T.get(t).push({ q, a }); } }
+  if (!T.size) { $('#rTTab').innerHTML = '<tr><td class="muted">In dieser Klasse wurden noch keine Fragen mit Lösung abgefragt.</td></tr>'; return; }
+  const th = [...T.keys()];
+  const cell = (ok, n, tag = 'td') => { if (!n) return `<${tag}>–</${tag}>`; const p = Math.round(ok / n * 100);
+    return `<${tag} class="pc ${p >= 70 ? 'hi' : p >= 40 ? 'mid' : 'low'}" title="${ok} von ${n} richtig">${p} %</${tag}>`; };
+  const tot = th.map(() => [0, 0]);
+  const body = c.students.map((name, i) => { const no = String(i + 1), all = [0, 0];
+    const cells = th.map((t, k) => { const L = T.get(t), ok = L.filter(x => x.a[no] === x.q.correct).length;
+      if (!L.some(x => x.a[no])) return '<td class="muted" title="in diesem Thema keine Antwort abgegeben">–</td>'; // z. B. abwesend
+      all[0] += ok; all[1] += L.length; tot[k][0] += ok; tot[k][1] += L.length; return cell(ok, L.length); }).join('');
+    return `<tr><td>${esc(name)}</td>${cells}${cell(all[0], all[1])}</tr>`; }).join('');
+  $('#rTTab').innerHTML = `<thead><tr><th>Name</th>${th.map(t => `<th>${esc(t)}<br><span class="muted" style="font-weight:400">${T.get(t).length} Fragen</span></th>`).join('')}<th>gesamt</th></tr></thead><tbody>${body}</tbody>` +
+    `<tfoot><tr><th>Klasse</th>${tot.map(([ok, n]) => cell(ok, n, 'th')).join('')}<th></th></tr></tfoot>`;
+}
 let sSort = 'no';
 function renderSTab(rows, head) {
   const scored = head.map((q, i) => [q, i]).filter(([q]) => q.correct), m = scored.length;
@@ -869,7 +915,7 @@ function renderQTab(per) {
 function renderRes() {
   fillSel($('#rCls'), st.classes, cls()?.id); fillSel($('#rSet'), st.sets, set()?.id);
   const { head, rows, foot, per } = table();
-  renderQTab(per || []); renderSTab(rows, head);
+  renderQTab(per || []); renderSTab(rows, head); renderTTab();
   if (!rows.length || !head.length) { $('#rTab').innerHTML = '<tr><td class="muted">Noch keine Daten – Klasse und Fragen anlegen, dann abfragen.</td></tr>'; return; }
   $('#rTab').innerHTML = `<thead><tr><th>Name</th><th>Karte</th>${head.map((q, i) => `<th title="${esc(q.text)}">F${i + 1}${q.correct ? ' (' + q.correct + ')' : ''}</th>`).join('')}<th>richtig</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td>${esc(r.n)}</td><td>${r.no}</td>${r.cells.map((v, i) => `<td class="${v && head[i].correct ? (v === head[i].correct ? 'ok' : 'bad') : ''}">${v || '–'}</td>`).join('')}<td class="pct">${r.pct === null ? '–' : r.pct + ' %'}</td></tr>`).join('') +
@@ -967,12 +1013,12 @@ function endPair() {
   relays.forEach(cl => { try { cl.end(true); } catch (e) {} });
   clearTimeout(joinTimer); clearInterval(pingTimer); clearInterval(pruneTimer);
   peer = null; conns = []; hostConn = null; relays = []; relayPhones = {}; mode = null; R = null; role = null; revealed = false; pending = {};
-  document.body.classList.remove('host-on', 'scan-on'); setStatus(''); renderLive();
+  document.body.classList.remove('host-on', 'scan-on'); setStatus(''); applyBeamer(); renderLive();
 }
 /* ===== Beamer ===== */
 async function startHost() {
   if (role === 'scan') endPair();
-  role = 'host'; $('#hostBox').hidden = false; setStatus('Verbinde mit den Vermittlungsdiensten …', 'Verbinde …', false);
+  role = 'host'; applyBeamer(); $('#hostBox').hidden = false; setStatus('Verbinde mit den Vermittlungsdiensten …', 'Verbinde …', false);
   st.pairCode ||= newCode(); save();
   const code = st.pairCode;
   $('#pairCode').textContent = code.slice(0, 3) + ' ' + code.slice(3); showQR(code);
@@ -1004,9 +1050,15 @@ async function startHost() {
     } else if (!peer.open) { diag.direct = 'nicht erreichbar'; showDiag(); }
   });
 }
+function applyBeamer() {
+  const on = role === 'host'; // Gerät am Beamer: kein Kamerabild
+  document.body.classList.toggle('beamer', on && role !== 'scan');
+  $('#hostTxt').textContent = conns.length + Object.keys(relayPhones).length ? 'Das Handy scannt. Antworten erscheinen hier automatisch.' : 'Warte auf das Handy … Gescannt wird mit dem Handy.';
+  if (on && role !== 'scan') stopCam();
+}
 function updHost() {
   const n = conns.length + Object.keys(relayPhones).length;
-  document.body.classList.toggle('host-on', n > 0);
+  document.body.classList.toggle('host-on', n > 0); applyBeamer();
   const ready = (peer && peer.open) || relays.length;
   if (n) setStatus('Handy verbunden – du kannst dieses Fenster schließen.', n > 1 ? n + ' Handys verbunden' : 'Handy verbunden', true);
   else setStatus(ready ? 'Bereit. Warte auf das Handy …' : 'Verbinde mit den Vermittlungsdiensten …', 'Warte auf Handy', false);
@@ -1108,7 +1160,15 @@ $('#pairJoin').onclick = () => joinHost($('#joinCode').value);
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pairJoin').click(); });
 $('#pairEnd').onclick = () => { endPair(); showPair(false); };
 
+applyBeamer();
 route();
+// vollständigen Stand (mit Bildern) aus IndexedDB laden, falls vorhanden
+idbGet('state').then(v => {
+  idbOk = true; if (!v) { save(); return; }
+  const d = JSON.parse(v); if (!d || !d.classes) return;
+  if ((d._t || 0) > (st._t || 0) || (d._t === st._t && v !== JSON.stringify(st))) { st = d; applyBeamer(); route(); }
+  else if ((d._t || 0) < (st._t || 0)) save();
+}).catch(() => { idbOk = false; });
 }
 </script>
 </body>
